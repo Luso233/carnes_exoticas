@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carnes Exóticas Premium</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .product-card { transition: transform 0.3s; }
+        .product-card:hover { transform: translateY(-5px); }
+        .hero-section {
+            background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.7)), url('https://via.placeholder.com/1500x500') center/cover;
+            color: white;
+            padding: 100px 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="#">Carnes Exóticas</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero-section text-center">
+        <div class="container">
+            <h1 class="display-4">Carnes Exóticas Premium</h1>
+            <p class="lead">Descubre los sabores más exclusivos del mundo</p>
+        </div>
+    </section>
+
+    <!-- Productos desde Base de Datos -->
+    <section id="productos" class="py-5">
+        <div class="container">
+            <h2 class="text-center mb-5">Nuestros Productos</h2>
+            <div class="row">
+                <?php
+                include 'config.php';
+                
+                $sql = "SELECT p.*, c.nombre as categoria_nombre 
+                        FROM producto p 
+                        JOIN categoria c ON p.id_categoria = c.id_categoria";
+                $result = $conn->query($sql);
+                
+                if ($result->num_rows > 0) {
+                    while($row = $result->fetch_assoc()) {
+                        echo '
+                        <div class="col-md-4 mb-4">
+                            <div class="card product-card h-100">
+                                <div class="card-body">
+                                    <h5 class="card-title">' . $row["nombre"] . '</h5>
+                                    <p class="card-text">' . $row["descripcion"] . '</p>
+                                    <p class="text-muted">Categoría: ' . $row["categoria_nombre"] . '</p>
+                                    <h6 class="text-primary">$' . $row["precio"] . '</h6>
+                                    <p>Stock: ' . $row["stock"] . '</p>
+                                    <button class="btn btn-primary" onclick="agregarAlCarrito(' . $row["id_producto"] . ', \'' . $row["nombre"] . '\', ' . $row["precio"] . ')">
+                                        Agregar al Carrito
+                                    </button>
+                                </div>
+                            </div>
+                        </div>';
+                    }
+                } else {
+                    echo '<p class="text-center">No hay productos disponibles.</p>';
+                }
+                $conn->close();
+                ?>
+            </div>
+        </div>
+    </section>
+
+    <!-- Carrito -->
+    <section id="carrito" class="py-5 bg-light">
+        <div class="container">
+            <h2 class="text-center mb-5">Tu Carrito</h2>
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Precio</th>
+                            <th>Cantidad</th>
+                            <th>Subtotal</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="carrito-items">
+                        <!-- Los items del carrito se cargarán aquí -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="text-end">
+                <h4>Total: $<span id="total-carrito">0.00</span></h4>
+                <button class="btn btn-success btn-lg" onclick="realizarPedido()">Realizar Pedido</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Formulario de Registro para pedidos -->
+    <section id="registro" class="py-5">
+        <div class="container">
+            <h2 class="text-center mb-5">Registrarse para Pedido</h2>
+            <div class="row justify-content-center">
+                <div class="col-md-6">
+                    <form id="form-registro">
+                        <div class="mb-3">
+                            <label for="nombre" class="form-label">Nombre Completo</label>
+                            <input type="text" class="form-control" id="nombre-cliente" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="email-cliente" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="telefono" class="form-label">Teléfono</label>
+                            <input type="text" class="form-control" id="telefono-cliente">
+                        </div>
+                        <div class="mb-3">
+                            <label for="direccion" class="form-label">Dirección de Envío</label>
+                            <textarea class="form-control" id="direccion-cliente" rows="3" required></textarea>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="bg-dark text-white text-center py-3">
+        <p>&copy; 2024 Carnes Exóticas Premium. Todos los derechos reservados.</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let carrito = [];
+
+        function agregarAlCarrito(id, nombre, precio) {
+            const itemExistente = carrito.find(item => item.id === id);
+
+            if (itemExistente) {
+                itemExistente.cantidad++;
+            } else {
+                carrito.push({ 
+                    id: id, 
+                    nombre: nombre, 
+                    precio: precio, 
+                    cantidad: 1 
+                });
+            }
+
+            actualizarCarrito();
+            alert(`${nombre} agregado al carrito`);
+        }
+
+        function actualizarCarrito() {
+            const container = document.getElementById('carrito-items');
+            const totalElement = document.getElementById('total-carrito');
+            
+            container.innerHTML = '';
+            let total = 0;
+
+            carrito.forEach(item => {
+                const subtotal = item.precio * item.cantidad;
+                total += subtotal;
+
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${item.nombre}</td>
+                    <td>$${item.precio.toFixed(2)}</td>
+                    <td>
+                        <button class="btn btn-sm btn-secondary" onclick="cambiarCantidad(${item.id}, -1)">-</button>
+                        ${item.cantidad}
+                        <button class="btn btn-sm btn-secondary" onclick="cambiarCantidad(${item.id}, 1)">+</button>
+                    </td>
+                    <td>$${subtotal.toFixed(2)}</td>
+                    <td><button class="btn btn-sm btn-danger" onclick="eliminarDelCarrito(${item.id})">Eliminar</button></td>
+                `;
+                container.appendChild(row);
+            });
+
+            totalElement.textContent = total.toFixed(2);
+        }
+
+        function cambiarCantidad(id, cambio) {
+            const item = carrito.find(item => item.id === id);
+            if (item) {
+                item.cantidad += cambio;
+                if (item.cantidad <= 0) {
+                    eliminarDelCarrito(id);
+                } else {
+                    actualizarCarrito();
+                }
+            }
+        }
+
+        function eliminarDelCarrito(id) {
+            carrito = carrito.filter(item => item.id !== id);
+            actualizarCarrito();
+        }
+
+        function realizarPedido() {
+            if (carrito.length === 0) {
+                alert('El carrito está vacío');
+                return;
+            }
+
+            const nombre = document.getElementById('nombre-cliente').value;
+            const email = document.getElementById('email-cliente').value;
+            const direccion = document.getElementById('direccion-cliente').value;
+
+            if (!nombre || !email || !direccion) {
+                alert('Por favor completa todos los datos del formulario de registro');
+                return;
+            }
+
+            // Enviar datos al servidor
+            const formData = new FormData();
+            formData.append('nombre', nombre);
+            formData.append('email', email);
+            formData.append('direccion', direccion);
+            formData.append('carrito', JSON.stringify(carrito));
+
+            fetch('procesar_pedido.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Pedido realizado con éxito! ID del pedido: ' + data.pedido_id);
+                    carrito = [];
+                    actualizarCarrito();
+                    document.getElementById('form-registro').reset();
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            })
+            .catch(error => {
+                alert('Error al procesar el pedido: ' + error);
+            });
+        }
+    </script>
+</body>
+</html>
